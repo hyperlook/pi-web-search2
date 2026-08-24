@@ -1,7 +1,7 @@
 import type { ExtensionContext, AgentToolUpdateCallback } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 import { callApiStream, callAntigravityStream, getConfig, applyCitations } from "./api.ts";
-import { getWebSearchModel, getAntigravityWebSearchTarget, missingWebSearchConfigResult, errorResult, formatResult } from "./utils.ts";
+import { resolveExecutionTarget, errorResult, formatResult } from "./utils.ts";
 
 export const WebSearchSchema = Type.Object({
     query: Type.String({ description: "The search query or question to answer" }),
@@ -19,9 +19,11 @@ export async function webSearch(
     onUpdate: AgentToolUpdateCallback | undefined, 
     ctx: ExtensionContext
 ) {
-    const antigravity = getAntigravityWebSearchTarget();
-    const model = antigravity ? undefined : await getWebSearchModel(ctx);
-    if (!antigravity && !model) return missingWebSearchConfigResult(ctx);
+    const targetResult = await resolveExecutionTarget(ctx);
+    if (!targetResult.ok) {
+        return targetResult.errorResult;
+    }
+    const { target } = targetResult;
 
     const hasUrls = params.urls && params.urls.length > 0;
     const urlCount = hasUrls ? params.urls!.length : 0;
@@ -48,11 +50,11 @@ export async function webSearch(
                 : [{ google_search: {} }],
         };
 
-        const result = antigravity
-            ? await callAntigravityStream(googleBody, antigravity.modelId, onUpdate, signal, ctx)
-            : await callApiStream(ctx, model!, {
+        const result = target.type === "antigravity"
+            ? await callAntigravityStream(googleBody, target.modelId, onUpdate, signal, ctx)
+            : await callApiStream(ctx, target.model, {
                 contents: googleBody.contents,
-                ...(getConfig(model!).kind === "google" ? { tools: googleBody.tools } : {}),
+                ...(getConfig(target.model).kind === "google" ? { tools: googleBody.tools } : {}),
             }, onUpdate, signal);
 
         const cited = applyCitations(result.text, result.groundingMetadata);
@@ -112,7 +114,7 @@ export async function webSearch(
             citations: result.citations,
             retrieved: retrieved.length > 0 ? retrieved : undefined,
             failed: failed.length > 0 ? failed : undefined,
-            model: antigravity?.modelId || model!.id,
+            model: target.type === "antigravity" ? target.modelId : target.model.id,
             grounded: sources.length > 0 || (result.searchResults?.length || 0) > 0,
             resultCount: result.searchResults?.length || sources.length
         });

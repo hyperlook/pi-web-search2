@@ -111,6 +111,14 @@ export async function getAntigravityAuth(ctx?: ExtensionContext): Promise<Antigr
     throw new Error("未找到 Antigravity 认证凭证。请在 Pi 中运行 `/login antigravity` 进行授权登录。");
 }
 
+export async function getAntigravityAuthSafe(ctx?: ExtensionContext): Promise<AntigravityAuth | null> {
+    try {
+        return await getAntigravityAuth(ctx);
+    } catch {
+        return null;
+    }
+}
+
 export function isAntigravityProvider(provider: string): boolean {
     return (ANTIGRAVITY_PROVIDERS as readonly string[]).includes(provider);
 }

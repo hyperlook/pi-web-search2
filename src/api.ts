@@ -2,7 +2,7 @@ import type { ExtensionContext, AgentToolUpdateCallback } from "@earendil-works/
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getEnvApiKey } from "@earendil-works/pi-ai/compat";
 import { TextEncoder, TextDecoder } from "util";
-import { getAntigravityAuth } from "./antigravity.ts";
+import { getAntigravityAuth, isAntigravityProvider } from "./antigravity.ts";
 
 // --- Provider Configuration ---
 
@@ -44,6 +44,7 @@ export function isXaiModel(model: Model<Api>): boolean {
 }
 
 export function getProviderKind(model: Model<Api>): ProviderKind {
+    if (isAntigravityProvider(model.provider) || model.api === "antigravity-api") return "antigravity";
     if (GOOGLE_PROVIDERS[model.provider] || GOOGLE_PROVIDERS[model.api]) return "google";
     // xAI models use the OpenAI Responses API shape, but reject OpenAI-only fields
     // such as include=web_search_call.results and reasoning.effort=none.
@@ -54,6 +55,13 @@ export function getProviderKind(model: Model<Api>): ProviderKind {
 }
 
 export function getConfig(model: Model<Api>): ProviderConfig {
+    if (isAntigravityProvider(model.provider) || model.api === "antigravity-api") {
+        return {
+            kind: "antigravity",
+            searchTool: "google_search",
+            urlContextTool: "url_context",
+        };
+    }
     const googleConfig = GOOGLE_PROVIDERS[model.provider] || GOOGLE_PROVIDERS[model.api];
     if (googleConfig) return googleConfig;
     const kind = getProviderKind(model);
@@ -1153,6 +1161,9 @@ export async function callApiStream(
     const kind = getProviderKind(model);
     if (kind === "google") {
         return callGoogleStream(ctx, model, body, onUpdate, signal);
+    }
+    if (kind === "antigravity") {
+        return callAntigravityStream(body, model.id, onUpdate, signal, ctx);
     }
 
     const prompt = extractPromptFromGeminiBody(body);
