@@ -1,4 +1,4 @@
-# pi-web-search
+# pi-web-search2
 
 Provider-native web search and URL context extension for [pi](https://github.com/earendil-works/pi-coding-agent).
 
@@ -44,7 +44,7 @@ Provider-native web search and URL context extension for [pi](https://github.com
 ## 📦 安装 (Installation)
 
 ```bash
-pi install npm:pi-web-search
+pi install github:hyperlook/pi-web-search2
 ```
 
 或者本地加载：
